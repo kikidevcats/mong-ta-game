@@ -71,11 +71,12 @@ function animateSpring(durationMs, config, onUpdate, onDone) {
   };
 }
 
-/* ===== Synthesized Studio Audio & Suspense BGM Engine (Web Audio API) ===== */
+/* ===== Synthesized Studio Audio & Thrilling Game-Show Suspense BGM Engine ===== */
 class StudioAudio {
   constructor() {
     this.sfxEnabled = true;
     this.bgmEnabled = true;
+    this.bgmVolume = 0.72; // 0.15..1.0 slider (maps to punchy yet clean room gain)
     this.ctx = null;
     this.bgmBus = null;
     this.bgmFilter = null;
@@ -106,36 +107,57 @@ class StudioAudio {
     const ctx = this.ctx;
     this.bgmFilter = ctx.createBiquadFilter();
     this.bgmFilter.type = 'lowpass';
-    this.bgmFilter.frequency.value = 1650;
-    this.bgmFilter.Q.value = 1.1;
+    this.bgmFilter.frequency.value = 2400;
+    this.bgmFilter.Q.value = 1.6;
 
     this.bgmBus = ctx.createGain();
     this.bgmBus.gain.value = 0.0001;
 
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18;
-    comp.ratio.value = 4;
+    comp.threshold.value = -14;
+    comp.knee.value = 12;
+    comp.ratio.value = 4.5;
+    comp.attack.value = 0.005;
+    comp.release.value = 0.15;
 
     this.bgmFilter.connect(this.bgmBus);
     this.bgmBus.connect(comp);
     comp.connect(ctx.destination);
 
-    // Pre-generate soft noise buffer for subtle studio tick/shaker
-    const len = Math.floor(ctx.sampleRate * 0.08);
+    // Pre-generate crisp noise buffer for clock-tick / snare / cinematic shimmer
+    const len = Math.floor(ctx.sampleRate * 0.14);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.18));
     }
     this.noiseBuffer = buf;
   }
 
+  targetGain() {
+    const base = 0.56 * this.bgmVolume; // ~0.40 at default 72%, up to 0.56 at 100%
+    return this.bgmUrgent ? Math.min(0.68, base * 1.18) : base;
+  }
+
+  setBgmVolume(norm) {
+    this.bgmVolume = Math.max(0.1, Math.min(1, norm));
+    if (this.ctx && this.bgmBus && this.bgmRunning) {
+      const now = this.ctx.currentTime;
+      this.bgmBus.gain.cancelScheduledValues(now);
+      this.bgmBus.gain.setTargetAtTime(this.targetGain(), now, 0.08);
+    }
+  }
+
   setBgmUrgent(urgent) {
     this.bgmUrgent = urgent;
-    if (this.ctx && this.bgmFilter) {
+    if (this.ctx && this.bgmFilter && this.bgmBus) {
       const now = this.ctx.currentTime;
       this.bgmFilter.frequency.cancelScheduledValues(now);
-      this.bgmFilter.frequency.setTargetAtTime(urgent ? 2900 : 1650, now, 0.22);
+      this.bgmFilter.frequency.setTargetAtTime(urgent ? 4400 : 2400, now, 0.2);
+      if (this.bgmRunning) {
+        this.bgmBus.gain.cancelScheduledValues(now);
+        this.bgmBus.gain.setTargetAtTime(this.targetGain(), now, 0.18);
+      }
     }
   }
 
@@ -151,13 +173,13 @@ class StudioAudio {
     if (!this.bgmRunning) {
       this.bgmRunning = true;
       this.bgmStep = 0;
-      this.nextNoteTime = ctx.currentTime + 0.06;
-      this.schedulerId = setInterval(() => this.scheduleBgmWindow(), 45);
+      this.nextNoteTime = ctx.currentTime + 0.05;
+      this.schedulerId = setInterval(() => this.scheduleBgmWindow(), 38);
     }
 
     const now = ctx.currentTime;
     this.bgmBus.gain.cancelScheduledValues(now);
-    this.bgmBus.gain.setTargetAtTime(0.22, now, 0.35);
+    this.bgmBus.gain.setTargetAtTime(this.targetGain(), now, 0.28);
     this.setBgmUrgent(false);
     if (this.onBgmStateChange) this.onBgmStateChange(true);
   }
@@ -171,7 +193,7 @@ class StudioAudio {
     if (this.ctx && this.bgmBus) {
       const now = this.ctx.currentTime;
       this.bgmBus.gain.cancelScheduledValues(now);
-      this.bgmBus.gain.setTargetAtTime(0.0001, now, 0.14);
+      this.bgmBus.gain.setTargetAtTime(0.0001, now, 0.12);
     }
     this.bgmRunning = false;
     this.bgmUrgent = false;
@@ -195,12 +217,12 @@ class StudioAudio {
 
   scheduleBgmWindow() {
     if (!this.ctx || !this.bgmRunning || this.ctx.state !== 'running') return;
-    const stepDur = (60 / 106) / 4; // 106 BPM sixteenth-note grid (~0.1415s)
+    const stepDur = (60 / 122) / 4; // 122 BPM taut thriller pulse (~0.123s per 16th)
     const lookAhead = 0.14;
     while (this.nextNoteTime < this.ctx.currentTime + lookAhead) {
       this.triggerBgmStep(this.bgmStep, this.nextNoteTime, stepDur);
       this.nextNoteTime += stepDur;
-      this.bgmStep = (this.bgmStep + 1) % 64; // 4-bar suspense cycle
+      this.bgmStep = (this.bgmStep + 1) % 64; // 4-bar dramatic cycle
     }
   }
 
@@ -208,96 +230,140 @@ class StudioAudio {
     const bar = Math.floor(step / 16);
     const beatStep = step % 16;
 
-    // D Minor cinematic quiz-show progression: Dm -> BbMaj7 -> Gm7 -> A7
-    const bassRoots = [73.42, 58.27, 49.0, 55.0]; // D2, Bb1, G1, A1
-    const padChords = [
-      [146.83, 220.0, 261.63, 349.23], // Dm7
-      [116.54, 174.61, 220.0, 293.66], // BbMaj7
-      [196.0, 233.08, 293.66, 349.23], // Gm7
-      [164.81, 220.0, 277.18, 329.63]  // A7 tension
+    // Dramatic C Harmonic Minor Thriller Progression:
+    // Bar 0: Cm | Bar 1: AbMaj7 (dark drop) | Bar 2: Fm (tension) | Bar 3: G7b9 (razor-edge cliffhanger!)
+    const bassRoots = [65.41, 51.91, 43.65, 49.0]; // C2, Ab1, F1, G1
+    const bassOctave = [130.81, 103.83, 87.31, 98.0];
+    const stringChords = [
+      [130.81, 196.0, 233.08, 311.13], // Cm7
+      [103.83, 155.56, 207.65, 261.63], // AbMaj7
+      [174.61, 207.65, 261.63, 311.13], // Fm7
+      [146.83, 196.0, 246.94, 293.66]  // G7 (leading tone B3!)
     ];
-    const arpPatterns = [
-      [293.66, 440.0, 349.23, 329.63, 293.66, 440.0, 392.0, 349.23],
-      [293.66, 440.0, 349.23, 293.66, 233.08, 349.23, 329.63, 293.66],
-      [293.66, 392.0, 349.23, 293.66, 233.08, 349.23, 293.66, 261.63],
-      [277.18, 329.63, 440.0, 392.0, 349.23, 329.63, 277.18, 329.63]
+    // Tense staccato thriller motif (minor-2nd & harmonic-minor intervals)
+    const motifNotes = [
+      [523.25, 0, 622.25, 0, 587.33, 0, 493.88, 0], // C5 - Eb5 - D5 - B4
+      [523.25, 0, 415.30, 0, 392.00, 0, 415.30, 0], // C5 - Ab4 - G4 - Ab4
+      [523.25, 0, 622.25, 0, 698.46, 0, 622.25, 0], // C5 - Eb5 - F5 - Eb5
+      [587.33, 493.88, 523.25, 493.88, 587.33, 622.25, 698.46, 783.99] // Rising cliffhanger!
     ];
 
-    // 1. Lush low atmospheric tension pad on downbeat of each bar
+    // 1. Dark Cinematic Thriller Strings Swell (per bar)
     if (beatStep === 0) {
-      const chord = padChords[bar];
-      const padLen = stepDur * 16.5;
+      const chord = stringChords[bar];
+      const padLen = stepDur * 16.4;
       chord.forEach((freq, idx) => {
         const osc = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
-        osc.type = idx === 0 ? 'sine' : 'triangle';
+        osc.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
         osc.frequency.setValueAtTime(freq, time);
-        osc.detune.setValueAtTime((idx - 1.5) * 4.5, time);
+        osc.detune.setValueAtTime((idx - 1.5) * 6.5, time);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(bar === 3 ? 720 : 560, time);
+        lp.frequency.linearRampToValueAtTime(bar === 3 ? 1650 : 980, time + padLen);
         g.gain.setValueAtTime(0.0001, time);
-        g.gain.linearRampToValueAtTime(0.055, time + 0.38);
-        g.gain.setValueAtTime(0.048, time + padLen - 0.45);
+        g.gain.linearRampToValueAtTime(0.052, time + 0.35);
+        g.gain.setValueAtTime(bar === 3 ? 0.068 : 0.048, time + padLen - 0.35);
         g.gain.exponentialRampToValueAtTime(0.0001, time + padLen);
-        osc.connect(g).connect(this.bgmFilter);
+        osc.connect(lp).connect(g).connect(this.bgmFilter);
         osc.start(time);
         osc.stop(time + padLen + 0.05);
       });
     }
 
-    // 2. Heartbeat sub-bass pulse (beats 1, 2-and, 3, and extra drive when timer active)
-    const isBassHit = beatStep === 0 || beatStep === 6 || beatStep === 8 || (this.bgmUrgent && beatStep === 14);
-    if (isBassHit) {
-      const root = bassRoots[bar];
+    // 2. Heartbeat Taiko / Deep Thriller Kick (lub-dub tension pulse!)
+    const isStrongKick = beatStep === 0 || beatStep === 8;
+    const isHeartbeatKick = beatStep === 3 || beatStep === 11 || (this.bgmUrgent && (beatStep === 6 || beatStep === 14));
+    if (isStrongKick || isHeartbeatKick) {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(root, time);
-      osc.frequency.exponentialRampToValueAtTime(root * 0.96, time + 0.22);
-      const peak = beatStep === 0 ? 0.28 : 0.19;
+      osc.type = 'sine';
+      const startFreq = isStrongKick ? 128 : 98;
+      osc.frequency.setValueAtTime(startFreq, time);
+      osc.frequency.exponentialRampToValueAtTime(38, time + 0.13);
+      const peak = isStrongKick ? 0.42 : 0.25;
       g.gain.setValueAtTime(0.0001, time);
-      g.gain.linearRampToValueAtTime(peak, time + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0008, time + 0.28);
+      g.gain.linearRampToValueAtTime(peak, time + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0008, time + 0.22);
       osc.connect(g).connect(this.bgmFilter);
       osc.start(time);
-      osc.stop(time + 0.3);
+      osc.stop(time + 0.24);
     }
 
-    // 3. Mysterious pluck / marimba ostinato on 8th notes + soft echo
-    if (beatStep % 2 === 0) {
-      const noteFreq = arpPatterns[bar][beatStep / 2];
-      const playPluck = (startTime, vel, freqMul = 1) => {
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(noteFreq * freqMul, startTime);
-        g.gain.setValueAtTime(0.0001, startTime);
-        g.gain.linearRampToValueAtTime(vel, startTime + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.0006, startTime + 0.26);
-        osc.connect(g).connect(this.bgmFilter);
-        osc.start(startTime);
-        osc.stop(startTime + 0.28);
-      };
-      const accent = beatStep % 4 === 0 ? 0.115 : 0.075;
-      playPluck(time, accent);
-      // Soft stereo-like delayed ghost echo
-      playPluck(time + stepDur * 3, accent * 0.35, 2);
+    // 3. Driving 16th-Note Dark Synth Bass Pulse (Hans Zimmer / Quiz Thriller Engine)
+    const bassHit = beatStep % 2 === 0 || (this.bgmUrgent && beatStep % 2 === 1) || (bar === 3 && beatStep >= 12);
+    if (bassHit) {
+      const freq = (beatStep % 4 === 2) ? bassOctave[bar] : bassRoots[bar];
+      const osc = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, time);
+      lp.type = 'lowpass';
+      const cutoffPeak = (beatStep % 4 === 0 ? 920 : 540) * (this.bgmUrgent ? 1.35 : 1);
+      lp.frequency.setValueAtTime(cutoffPeak, time);
+      lp.frequency.exponentialRampToValueAtTime(160, time + stepDur * 1.4);
+      lp.Q.value = 3.2;
+
+      const vel = beatStep % 4 === 0 ? 0.22 : 0.14;
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(vel, time + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, time + stepDur * 1.5);
+      osc.connect(lp).connect(g).connect(this.bgmFilter);
+      osc.start(time);
+      osc.stop(time + stepDur * 1.65);
     }
 
-    // 4. Subtle studio clock-tick / shaker pulse
-    const isTick = beatStep % 2 === 0 || (this.bgmUrgent && beatStep % 2 === 1);
-    if (isTick && this.noiseBuffer) {
+    // 4. Sharp Metallic Stopwatch Clock-Tick (live quiz countdown suspense!)
+    const isClock = beatStep % 2 === 0 || (this.bgmUrgent && beatStep % 2 === 1);
+    if (isClock && this.noiseBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
-      const hp = this.ctx.createBiquadFilter();
-      hp.type = 'bandpass';
-      hp.frequency.value = beatStep % 4 === 0 ? 3400 : 4800;
-      hp.Q.value = 3.2;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      // Alternating tick-tock pitch
+      bp.frequency.value = beatStep % 4 === 0 ? 3900 : 2750;
+      bp.Q.value = 5.5;
       const g = this.ctx.createGain();
-      const vol = beatStep % 4 === 0 ? 0.075 : (this.bgmUrgent ? 0.055 : 0.036);
+      const vol = beatStep % 4 === 0 ? 0.16 : (this.bgmUrgent ? 0.11 : 0.085);
       g.gain.setValueAtTime(vol, time);
-      g.gain.exponentialRampToValueAtTime(0.0008, time + 0.045);
-      src.connect(hp).connect(g).connect(this.bgmFilter);
+      g.gain.exponentialRampToValueAtTime(0.0008, time + 0.042);
+      src.connect(bp).connect(g).connect(this.bgmFilter);
       src.start(time);
-      src.stop(time + 0.06);
+      src.stop(time + 0.055);
+    }
+
+    // 5. Sharp Mysterious Thriller Bell / Staccato Motif + Ghost Echo
+    if (beatStep % 2 === 0) {
+      const noteFreq = motifNotes[bar][beatStep / 2];
+      if (noteFreq > 0) {
+        const playStab = (t0, vel) => {
+          const osc = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc2.type = 'sine';
+          osc.frequency.setValueAtTime(noteFreq, t0);
+          osc2.frequency.setValueAtTime(noteFreq * 2, t0);
+          const g2 = this.ctx.createGain();
+          g2.gain.value = 0.28;
+
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(vel, t0 + 0.006);
+          g.gain.exponentialRampToValueAtTime(0.0006, t0 + 0.24);
+          osc.connect(g);
+          osc2.connect(g2).connect(g);
+          g.connect(this.bgmFilter);
+          osc.start(t0);
+          osc2.start(t0);
+          osc.stop(t0 + 0.26);
+          osc2.stop(t0 + 0.26);
+        };
+        const accent = bar === 3 ? 0.145 : 0.12;
+        playStab(time, accent);
+        playStab(time + stepDur * 3, accent * 0.34);
+      }
     }
   }
 
@@ -309,10 +375,10 @@ class StudioAudio {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(190, now);
-    osc.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+    osc.frequency.setValueAtTime(200, now);
+    osc.frequency.exponentialRampToValueAtTime(460, now + 0.14);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.06, now + 0.04);
+    gain.gain.linearRampToValueAtTime(0.085, now + 0.04);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     osc.connect(gain).connect(ctx.destination);
     osc.start(now);
@@ -327,9 +393,9 @@ class StudioAudio {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(urgent ? 980 : 660, now);
+    osc.frequency.setValueAtTime(urgent ? 1046 : 740, now);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(urgent ? 0.09 : 0.05, now + 0.01);
+    gain.gain.linearRampToValueAtTime(urgent ? 0.13 : 0.075, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
     osc.connect(gain).connect(ctx.destination);
     osc.start(now);
@@ -347,11 +413,11 @@ class StudioAudio {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(freq, now + i * 0.08);
       gain.gain.setValueAtTime(0.001, now + i * 0.08);
-      gain.gain.linearRampToValueAtTime(0.06, now + i * 0.08 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+      gain.gain.linearRampToValueAtTime(0.09, now + i * 0.08 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.28);
       osc.connect(gain).connect(ctx.destination);
       osc.start(now + i * 0.08);
-      osc.stop(now + i * 0.08 + 0.26);
+      osc.stop(now + i * 0.08 + 0.3);
     });
   }
 
@@ -360,19 +426,20 @@ class StudioAudio {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
+    // Dramatic triumphant C Major 9 reveal fanfare!
+    const notes = [261.63, 523.25, 659.25, 783.99, 1046.5, 1174.66];
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      const t0 = now + i * 0.055;
+      osc.type = i === 0 ? 'sine' : 'triangle';
+      const t0 = now + i * 0.045;
       osc.frequency.setValueAtTime(freq, t0);
       gain.gain.setValueAtTime(0.001, t0);
-      gain.gain.linearRampToValueAtTime(0.08, t0 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.65);
+      gain.gain.linearRampToValueAtTime(i === 0 ? 0.14 : 0.11, t0 + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.85);
       osc.connect(gain).connect(ctx.destination);
       osc.start(t0);
-      osc.stop(t0 + 0.68);
+      osc.stop(t0 + 0.88);
     });
   }
 }
@@ -489,6 +556,7 @@ const timecodeEl = document.getElementById('timecode-readout');
 const prevBtn = document.getElementById('btn-prev');
 const nextBtn = document.getElementById('btn-next');
 const bgmBtn = document.getElementById('btn-bgm');
+const bgmVolSlider = document.getElementById('bgm-volume');
 const muteBtn = document.getElementById('btn-mute');
 const gridBtn = document.getElementById('btn-grid');
 const fsBtn = document.getElementById('btn-fullscreen');
@@ -1046,12 +1114,22 @@ if (bgmBtn) {
     audio.bgmEnabled = !audio.bgmEnabled;
     bgmBtn.classList.toggle('active', audio.bgmEnabled);
     const label = bgmBtn.querySelector('.btn-text');
-    if (label) label.textContent = audio.bgmEnabled ? 'เพลงคลอ' : 'ปิดเพลง';
+    if (label) label.textContent = audio.bgmEnabled ? 'เพลงระทึก' : 'ปิดเพลง';
     const currentMeta = slidesData[currentIndex];
     if (audio.bgmEnabled && currentMeta && currentMeta.type === 'question') {
       audio.startSuspenseBgm();
     } else {
       audio.stopSuspenseBgm({ keepIntent: currentMeta && currentMeta.type === 'question' });
+    }
+  });
+}
+
+if (bgmVolSlider) {
+  bgmVolSlider.addEventListener('input', (e) => {
+    const val = Number(e.target.value) / 100;
+    audio.setBgmVolume(val);
+    if (!audio.bgmEnabled && bgmBtn) {
+      bgmBtn.click();
     }
   });
 }

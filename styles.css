@@ -246,6 +246,61 @@ html, body {
   flex-shrink: 0;
 }
 
+/* Compact BGM Volume Control Group */
+.bgm-control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: rgba(15, 22, 36, 0.72);
+  backdrop-filter: blur(10px);
+}
+
+.bgm-control-group .hud-btn {
+  border: none;
+  background: transparent;
+  backdrop-filter: none;
+  padding: 5px 10px;
+}
+
+.bgm-control-group .hud-btn.active {
+  background: var(--accent-amber-soft);
+}
+
+.bgm-vol-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 64px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+  cursor: pointer;
+}
+
+.bgm-vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--accent-amber);
+  box-shadow: 0 0 8px rgba(245, 166, 35, 0.65);
+  cursor: pointer;
+}
+
+.bgm-vol-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent-amber);
+  box-shadow: 0 0 8px rgba(245, 166, 35, 0.65);
+  cursor: pointer;
+}
+
 /* Mini Animated Equalizer Bars for Suspense BGM */
 .eq-bars {
   display: inline-flex;
@@ -1267,6 +1322,7 @@ html, body {
 
   .brand-sep,
   .brand-tag,
+  .bgm-vol-slider,
   .hud-btn span.btn-text {
     display: none;
   }
