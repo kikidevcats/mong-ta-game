@@ -635,12 +635,12 @@ function buildDeckDOM() {
             </h2>
           </div>
 
-          <div class="eye-stage-frame" data-spring="eyeFrame">
+          <div class="eye-stage-frame is-zoomed" data-spring="eyeFrame">
             <div class="vf-corner vf-tl"></div>
             <div class="vf-corner vf-tr"></div>
             <div class="vf-corner vf-bl"></div>
             <div class="vf-corner vf-br"></div>
-            <div class="vf-tag">CAM-0${r.id} • EYES FOCUS • 60FPS</div>
+            <div class="vf-tag" data-vf-tag>CAM-0${r.id} • ZOOM FOCUS • 60FPS</div>
             <div class="bgm-live-badge" data-bgm-badge>
               <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
               <span>SUSPENSE BGM</span>
@@ -654,9 +654,9 @@ function buildDeckDOM() {
           </div>
 
           <div class="question-actions" data-spring="item">
-            <button class="action-btn" data-action="zoom">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
-              <span class="zoom-label">ซูมดวงตา (Z)</span>
+            <button class="action-btn is-on" data-action="zoom">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
+              <span class="zoom-label">คืนมุมมองปกติ (Z)</span>
             </button>
             <button class="action-btn timer-btn" data-action="timer">
               <span class="timer-ring-wrap">
@@ -855,15 +855,19 @@ function playSlideChoreography(slideEl, slideMeta) {
     );
   }
 
-  // Eye frame iris-shutter + spring
+  // Eye frame iris-shutter + spring (always opens zoomed-in first!)
   const eyeFrame = slideEl.querySelector('[data-spring="eyeFrame"]');
   if (eyeFrame) {
-    eyeFrame.classList.remove('is-zoomed');
+    eyeFrame.classList.add('is-zoomed');
     const zoomBtn = slideEl.querySelector('[data-action="zoom"]');
     if (zoomBtn) {
-      zoomBtn.classList.remove('is-on');
+      zoomBtn.classList.add('is-on');
       const lbl = zoomBtn.querySelector('.zoom-label');
-      if (lbl) lbl.textContent = 'ซูมดวงตา (Z)';
+      if (lbl) lbl.textContent = 'คืนมุมมองปกติ (Z)';
+    }
+    const vfTag = eyeFrame.querySelector('[data-vf-tag]');
+    if (vfTag && slideMeta.round) {
+      vfTag.textContent = `CAM-0${slideMeta.round.id} • ZOOM FOCUS • 60FPS`;
     }
     const shutterTop = eyeFrame.querySelector('.eye-shutter-top');
     const shutterBot = eyeFrame.querySelector('.eye-shutter-bottom');
@@ -1044,6 +1048,13 @@ function toggleZoomCurrent() {
   btn.classList.toggle('is-on', zoomed);
   const lbl = btn.querySelector('.zoom-label');
   if (lbl) lbl.textContent = zoomed ? 'คืนมุมมองปกติ (Z)' : 'ซูมดวงตา (Z)';
+  const vfTag = frame.querySelector('[data-vf-tag]');
+  const meta = slidesData[currentIndex];
+  if (vfTag && meta && meta.round) {
+    vfTag.textContent = zoomed
+      ? `CAM-0${meta.round.id} • ZOOM FOCUS • 60FPS`
+      : `CAM-0${meta.round.id} • EYES FOCUS • 60FPS`;
+  }
   audio.playTick(false);
 }
 
