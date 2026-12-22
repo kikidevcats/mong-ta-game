@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>มองตาก็รู้ว่าใคร — Interactive Motion Graphic Slide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Remotion-Style Ambient Studio Canvas -->
+  <div class="studio-backdrop" id="studio-backdrop" data-mode="question" aria-hidden="true">
+    <div class="studio-grid"></div>
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="film-grain"></div>
+  </div>
+
+  <!-- Celebratory Reveal Confetti Layer -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main Presentation Deck Shell -->
+  <main class="deck-shell">
+    <!-- Top Studio HUD -->
+    <header class="studio-topbar">
+      <div class="brand-pill">
+        <span class="rec-dot" aria-hidden="true"></span>
+        <span class="brand-title">มองตาก็รู้ว่าใคร</span>
+        <span class="brand-sep">|</span>
+        <span class="brand-tag" id="frame-readout">00:00:00 • 60fps</span>
+      </div>
+
+      <div class="topbar-controls">
+        <button class="hud-btn" id="btn-bgm" title="เปิด/ปิดเพลงเร้าอารมณ์คลอตอนทาย (B)">
+          <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="btn-text">เพลงคลอ</span>
+        </button>
+        <button class="hud-btn" id="btn-mute" title="เปิด/ปิดเสียงเอฟเฟกต์ (M)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span class="btn-text">เสียงเปิด</span>
+        </button>
+        <button class="hud-btn" id="btn-grid" title="ดูภาพรวมสไลด์ทั้งหมด (G)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+          <span class="btn-text">สไลด์ทั้งหมด</span>
+        </button>
+        <button class="hud-btn" id="btn-fullscreen" title="โหมดเต็มจอ (F)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+          <span class="btn-text">เต็มจอ</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Interactive Slide Stage -->
+    <section class="stage-viewport" id="stage-viewport" aria-live="polite"></section>
+
+    <!-- Bottom Remotion-Style Timeline & Navigation -->
+    <footer class="timeline-bar">
+      <div class="nav-arrows">
+        <button class="arrow-btn" id="btn-prev" title="สไลด์ก่อนหน้า (←)" aria-label="สไลด์ก่อนหน้า">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <button class="arrow-btn" id="btn-next" title="สไลด์ถัดไป (→ หรือ Space)" aria-label="สไลด์ถัดไป">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="timeline-track-wrap">
+        <div class="timeline-segments" id="timeline-segments"></div>
+        <div class="timeline-meta">
+          <span id="scene-label"><strong>INTRO</strong> — หน้าปกเกม</span>
+          <span>← / → เปลี่ยนสไลด์ • Z ซูมตา • T จับเวลา • B เพลงคลอ</span>
+        </div>
+      </div>
+
+      <div class="timecode-readout" id="timecode-readout">01 <span>/ 10</span></div>
+    </footer>
+  </main>
+
+  <!-- Slide Overview Grid Modal -->
+  <div class="overview-modal" id="overview-modal" role="dialog" aria-modal="true" aria-label="เลือกสไลด์">
+    <div class="overview-header">
+      <h2>เลือกสไลด์ — มองตาก็รู้ว่าใคร</h2>
+      <button class="hud-btn" id="btn-close-overview">ปิด (Esc)</button>
+    </div>
+    <div class="overview-grid" id="overview-grid"></div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
